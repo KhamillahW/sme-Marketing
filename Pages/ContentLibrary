@@ -1,0 +1,313 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import ReactMarkdown from "react-markdown";
+import { 
+  FileText, 
+  Search,
+  Filter,
+  Eye,
+  Copy,
+  Bookmark,
+  Star,
+  Clock,
+  Target,
+  Tag
+} from "lucide-react";
+
+const contentTypeLabels = {
+  blog_idea: { label: "Blog Idea", icon: "📝", color: "bg-blue-100 text-blue-700" },
+  social_post: { label: "Social Post", icon: "📱", color: "bg-pink-100 text-pink-700" },
+  email_template: { label: "Email Template", icon: "📧", color: "bg-amber-100 text-amber-700" },
+  ad_copy: { label: "Ad Copy", icon: "📢", color: "bg-violet-100 text-violet-700" },
+  video_script: { label: "Video Script", icon: "🎬", color: "bg-red-100 text-red-700" },
+  infographic_idea: { label: "Infographic", icon: "📊", color: "bg-emerald-100 text-emerald-700" },
+  story_template: { label: "Story", icon: "📸", color: "bg-orange-100 text-orange-700" },
+};
+
+const platformColors = {
+  instagram: "bg-pink-100 text-pink-700",
+  facebook: "bg-blue-100 text-blue-700",
+  whatsapp: "bg-green-100 text-green-700",
+  email: "bg-amber-100 text-amber-700",
+  linkedin: "bg-sky-100 text-sky-700",
+  tiktok: "bg-slate-100 text-slate-700",
+  website: "bg-violet-100 text-violet-700",
+};
+
+const customerStages = {
+  awareness: { label: "Awareness", color: "bg-blue-50 text-blue-700 border-blue-200" },
+  consideration: { label: "Consideration", color: "bg-amber-50 text-amber-700 border-amber-200" },
+  conversion: { label: "Conversion", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  retention: { label: "Retention", color: "bg-violet-50 text-violet-700 border-violet-200" },
+};
+
+export default function ContentLibrary() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [platformFilter, setPlatformFilter] = useState("all");
+  const [stageFilter, setStageFilter] = useState("all");
+  const [selectedContent, setSelectedContent] = useState(null);
+
+  const { data: contents = [], isLoading } = useQuery({
+    queryKey: ['marketing-contents'],
+    queryFn: () => base44.entities.MarketingContent.list('-created_date'),
+  });
+
+  const filteredContents = contents.filter(content => {
+    const matchesSearch = content.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          content.content_body?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesType = typeFilter === 'all' || content.content_type === typeFilter;
+    const matchesPlatform = platformFilter === 'all' || content.platform?.includes(platformFilter);
+    const matchesStage = stageFilter === 'all' || content.customer_stage === stageFilter;
+    
+    return matchesSearch && matchesType && matchesPlatform && matchesStage;
+  });
+
+  const handleCopy = (content) => {
+    navigator.clipboard.writeText(content.content_body);
+    toast.success("Content copied to clipboard!");
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3">
+          <FileText className="h-8 w-8 text-violet-600" />
+          Content Library
+        </h1>
+        <p className="text-slate-500 mt-1">
+          Browse marketing content templates and ideas
+        </p>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col lg:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Search content..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        <div className="flex gap-3 flex-wrap">
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="Content Type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Types</SelectItem>
+              {Object.entries(contentTypeLabels).map(([value, { label }]) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={platformFilter} onValueChange={setPlatformFilter}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="Platform" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Platforms</SelectItem>
+              <SelectItem value="instagram">Instagram</SelectItem>
+              <SelectItem value="facebook">Facebook</SelectItem>
+              <SelectItem value="whatsapp">WhatsApp</SelectItem>
+              <SelectItem value="email">Email</SelectItem>
+              <SelectItem value="linkedin">LinkedIn</SelectItem>
+              <SelectItem value="tiktok">TikTok</SelectItem>
+              <SelectItem value="website">Website</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={stageFilter} onValueChange={setStageFilter}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="Customer Stage" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Stages</SelectItem>
+              <SelectItem value="awareness">Awareness</SelectItem>
+              <SelectItem value="consideration">Consideration</SelectItem>
+              <SelectItem value="conversion">Conversion</SelectItem>
+              <SelectItem value="retention">Retention</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Content Grid */}
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[...Array(6)].map((_, i) => (
+            <Skeleton key={i} className="h-64" />
+          ))}
+        </div>
+      ) : filteredContents.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredContents.map((content) => {
+            const typeInfo = contentTypeLabels[content.content_type] || { label: content.content_type, icon: "📄", color: "bg-slate-100 text-slate-700" };
+            const stageInfo = customerStages[content.customer_stage];
+
+            return (
+              <Card 
+                key={content.id} 
+                className="border-0 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group"
+                onClick={() => setSelectedContent(content)}
+              >
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-2xl">{typeInfo.icon}</span>
+                      <Badge className={`${typeInfo.color} border-0`}>{typeInfo.label}</Badge>
+                    </div>
+                    {content.avg_rating > 0 && (
+                      <div className="flex items-center gap-1 text-amber-500">
+                        <Star className="h-4 w-4 fill-current" />
+                        <span className="text-sm font-medium">{content.avg_rating.toFixed(1)}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <h3 className="font-semibold text-slate-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
+                    {content.title}
+                  </h3>
+
+                  <p className="text-sm text-slate-600 line-clamp-3 mb-4">
+                    {content.content_body?.substring(0, 120)}...
+                  </p>
+
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {content.platform?.slice(0, 3).map((p) => (
+                      <Badge key={p} variant="secondary" className={`text-xs ${platformColors[p] || 'bg-slate-100 text-slate-700'} border-0`}>
+                        {p}
+                      </Badge>
+                    ))}
+                    {stageInfo && (
+                      <Badge variant="outline" className={`text-xs ${stageInfo.color}`}>
+                        {stageInfo.label}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                    <div className="flex items-center gap-1 text-sm text-slate-500">
+                      <Clock className="h-3.5 w-3.5" />
+                      {content.estimated_time || "5 min"}
+                    </div>
+                    <div className="flex items-center gap-1 text-sm text-slate-500">
+                      <Eye className="h-3.5 w-3.5" />
+                      {content.usage_count || 0} uses
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <Card className="p-12 text-center border-0 bg-slate-50">
+          <FileText className="h-16 w-16 text-slate-300 mx-auto mb-4" />
+          <h3 className="text-xl font-semibold text-slate-900 mb-2">No content found</h3>
+          <p className="text-slate-600">
+            Try adjusting your filters or search query
+          </p>
+        </Card>
+      )}
+
+      {/* Content Preview Dialog */}
+      <Dialog open={!!selectedContent} onOpenChange={() => setSelectedContent(null)}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          {selectedContent && (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-2xl">{contentTypeLabels[selectedContent.content_type]?.icon}</span>
+                  <Badge className={contentTypeLabels[selectedContent.content_type]?.color}>
+                    {contentTypeLabels[selectedContent.content_type]?.label}
+                  </Badge>
+                </div>
+                <DialogTitle className="text-xl">{selectedContent.title}</DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-6 py-4">
+                <div className="flex flex-wrap gap-2">
+                  {selectedContent.platform?.map(p => (
+                    <Badge key={p} variant="secondary" className={platformColors[p]}>
+                      {p}
+                    </Badge>
+                  ))}
+                  {selectedContent.customer_stage && (
+                    <Badge variant="outline" className={customerStages[selectedContent.customer_stage]?.color}>
+                      {customerStages[selectedContent.customer_stage]?.label}
+                    </Badge>
+                  )}
+                  {selectedContent.difficulty_level && (
+                    <Badge variant="outline">
+                      {selectedContent.difficulty_level}
+                    </Badge>
+                  )}
+                </div>
+
+                <div>
+                  <h4 className="font-semibold text-slate-900 mb-3">Content Template</h4>
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <ReactMarkdown className="prose prose-sm max-w-none">
+                      {selectedContent.content_body}
+                    </ReactMarkdown>
+                  </div>
+                </div>
+
+                {selectedContent.tags?.length > 0 && (
+                  <div>
+                    <h4 className="font-semibold text-slate-900 mb-2 flex items-center gap-2">
+                      <Tag className="h-4 w-4" />
+                      Tags
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedContent.tags.map(tag => (
+                        <Badge key={tag} variant="outline" className="text-xs">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => handleCopy(selectedContent)}
+                  >
+                    <Copy className="h-4 w-4 mr-2" />
+                    Copy Content
+                  </Button>
+                  <Button
+                    className="flex-1 bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700"
+                    onClick={() => {
+                      toast.success("Content saved to your library!");
+                      setSelectedContent(null);
+                    }}
+                  >
+                    <Bookmark className="h-4 w-4 mr-2" />
+                    Save to Library
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

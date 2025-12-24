@@ -1,0 +1,49 @@
+{
+  "name": "Recommendation",
+  "type": "object",
+  "properties": {
+    "business_id": {
+      "type": "string",
+      "description": "Reference to SMEBusiness"
+    },
+    "content_id": {
+      "type": "string",
+      "description": "Reference to MarketingContent"
+    },
+    "recommendation_reason": {
+      "type": "string",
+      "description": "Why this content was recommended"
+    },
+    "expected_benefit": {
+      "type": "string",
+      "description": "Expected marketing benefit"
+    },
+    "relevance_score": {
+      "type": "number",
+      "description": "Relevance score 0-100"
+    },
+    "priority_rank": {
+      "type": "number",
+      "description": "Priority ranking"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "viewed",
+        "accepted",
+        "dismissed",
+        "used"
+      ],
+      "default": "pending"
+    },
+    "feedback": {
+      "type": "string",
+      "description": "SME feedback on recommendation"
+    }
+  },
+  "required": [
+    "business_id",
+    "content_id"
+  ]
+}

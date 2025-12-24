@@ -1,0 +1,53 @@
+{
+  "name": "ContentEngagement",
+  "type": "object",
+  "properties": {
+    "business_id": {
+      "type": "string",
+      "description": "Reference to SMEBusiness"
+    },
+    "content_id": {
+      "type": "string",
+      "description": "Reference to MarketingContent"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "viewed",
+        "saved",
+        "used",
+        "rated",
+        "shared"
+      ],
+      "description": "Type of engagement"
+    },
+    "rating": {
+      "type": "number",
+      "description": "Rating given (1-5)"
+    },
+    "feedback": {
+      "type": "string",
+      "description": "User feedback"
+    },
+    "campaign_id": {
+      "type": "string",
+      "description": "Campaign where content was used"
+    },
+    "performance_result": {
+      "type": "string",
+      "enum": [
+        "excellent",
+        "good",
+        "average",
+        "poor",
+        "not_measured"
+      ],
+      "description": "Performance after using content"
+    }
+  },
+  "required": [
+    "business_id",
+    "content_id",
+    "action"
+  ]
+}

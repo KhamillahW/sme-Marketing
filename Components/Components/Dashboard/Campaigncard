@@ -1,0 +1,105 @@
+import React from "react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Calendar, Target, TrendingUp, DollarSign } from "lucide-react";
+import { format } from "date-fns";
+
+export default function CampaignCard({ campaign, onClick }) {
+  const statusColors = {
+    planned: "bg-slate-100 text-slate-700",
+    active: "bg-emerald-100 text-emerald-700",
+    paused: "bg-amber-100 text-amber-700",
+    completed: "bg-blue-100 text-blue-700",
+    cancelled: "bg-rose-100 text-rose-700",
+  };
+
+  const channelIcons = {
+    instagram: "📸",
+    facebook: "👤",
+    whatsapp: "💬",
+    email: "📧",
+    linkedin: "💼",
+    tiktok: "🎵",
+    google_ads: "🔍",
+    multiple: "📊",
+  };
+
+  const goalLabels = {
+    increase_sales: "Increase Sales",
+    brand_awareness: "Brand Awareness",
+    customer_engagement: "Engagement",
+    lead_generation: "Lead Generation",
+    customer_retention: "Retention",
+    market_expansion: "Expansion",
+  };
+
+  const ctr = campaign.impressions > 0 
+    ? ((campaign.clicks / campaign.impressions) * 100).toFixed(2) 
+    : 0;
+
+  return (
+    <Card 
+      className="p-5 bg-white border-0 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group"
+      onClick={() => onClick?.(campaign)}
+    >
+      <div className="flex items-start justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">{channelIcons[campaign.channel] || "📢"}</span>
+          <div>
+            <h3 className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
+              {campaign.campaign_name}
+            </h3>
+            <p className="text-sm text-slate-500">{goalLabels[campaign.goal] || campaign.goal}</p>
+          </div>
+        </div>
+        <Badge className={`${statusColors[campaign.status]} border-0`}>
+          {campaign.status}
+        </Badge>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 mb-4">
+        <div className="space-y-1">
+          <p className="text-xs text-slate-500">Impressions</p>
+          <p className="font-semibold text-slate-900">{campaign.impressions?.toLocaleString() || 0}</p>
+        </div>
+        <div className="space-y-1">
+          <p className="text-xs text-slate-500">Clicks</p>
+          <p className="font-semibold text-slate-900">{campaign.clicks?.toLocaleString() || 0}</p>
+        </div>
+        <div className="space-y-1">
+          <p className="text-xs text-slate-500">CTR</p>
+          <p className="font-semibold text-slate-900">{ctr}%</p>
+        </div>
+        <div className="space-y-1">
+          <p className="text-xs text-slate-500">Conversions</p>
+          <p className="font-semibold text-slate-900">{campaign.conversions || 0}</p>
+        </div>
+      </div>
+
+      {campaign.status === 'active' && (
+        <div className="space-y-2">
+          <div className="flex justify-between text-sm">
+            <span className="text-slate-500">Progress</span>
+            <span className="text-slate-700 font-medium">67%</span>
+          </div>
+          <Progress value={67} className="h-2" />
+        </div>
+      )}
+
+      <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-100">
+        <div className="flex items-center gap-1.5 text-sm text-slate-500">
+          <Calendar className="h-4 w-4" />
+          {campaign.start_date && format(new Date(campaign.start_date), 'MMM d')}
+          {campaign.end_date && ` - ${format(new Date(campaign.end_date), 'MMM d')}`}
+        </div>
+        {campaign.budget > 0 && (
+          <div className="flex items-center gap-1 text-sm font-medium text-slate-700">
+            <DollarSign className="h-4 w-4" />
+            {campaign.budget?.toLocaleString()}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}

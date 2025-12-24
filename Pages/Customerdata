@@ -1,0 +1,507 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { 
+  Users, 
+  Plus, 
+  Upload,
+  TrendingUp,
+  MousePointer,
+  ShoppingCart,
+  MessageSquare,
+  Mail,
+  Eye,
+  Star,
+  Loader2,
+  Trash2,
+  Filter
+} from "lucide-react";
+
+const interactionTypes = [
+  { value: "website_visit", label: "Website Visit", icon: Eye },
+  { value: "social_engagement", label: "Social Engagement", icon: MessageSquare },
+  { value: "email_open", label: "Email Open", icon: Mail },
+  { value: "email_click", label: "Email Click", icon: MousePointer },
+  { value: "purchase", label: "Purchase", icon: ShoppingCart },
+  { value: "inquiry", label: "Inquiry", icon: MessageSquare },
+  { value: "review", label: "Review", icon: Star },
+  { value: "referral", label: "Referral", icon: Users },
+];
+
+const channels = [
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "instagram", label: "Instagram" },
+  { value: "facebook", label: "Facebook" },
+  { value: "email", label: "Email" },
+  { value: "website", label: "Website" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "google_ads", label: "Google Ads" },
+  { value: "in_store", label: "In-Store" },
+  { value: "phone", label: "Phone" },
+];
+
+const customerSegments = [
+  { value: "new", label: "New Customer", color: "bg-blue-100 text-blue-700" },
+  { value: "returning", label: "Returning", color: "bg-emerald-100 text-emerald-700" },
+  { value: "loyal", label: "Loyal", color: "bg-violet-100 text-violet-700" },
+  { value: "at_risk", label: "At Risk", color: "bg-amber-100 text-amber-700" },
+  { value: "churned", label: "Churned", color: "bg-rose-100 text-rose-700" },
+];
+
+export default function CustomerData() {
+  const queryClient = useQueryClient();
+  const [user, setUser] = useState(null);
+  const [business, setBusiness] = useState(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [channelFilter, setChannelFilter] = useState("all");
+  const [formData, setFormData] = useState({
+    interaction_type: "",
+    channel: "",
+    interaction_date: new Date().toISOString().split('T')[0],
+    count: "1",
+    value: "",
+    customer_segment: "",
+    notes: ""
+  });
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const currentUser = await base44.auth.me();
+        setUser(currentUser);
+      } catch (e) {
+        console.log("User not logged in");
+      }
+    };
+    loadUser();
+  }, []);
+
+  const { data: businesses = [] } = useQuery({
+    queryKey: ['sme-business'],
+    queryFn: () => base44.entities.SMEBusiness.list(),
+  });
+
+  const { data: interactions = [], isLoading } = useQuery({
+    queryKey: ['interactions'],
+    queryFn: () => base44.entities.CustomerInteraction.list('-interaction_date'),
+  });
+
+  useEffect(() => {
+    if (businesses.length > 0 && user) {
+      const userBusiness = businesses.find(b => b.owner_email === user.email) || businesses[0];
+      setBusiness(userBusiness);
+    }
+  }, [businesses, user]);
+
+  const createMutation = useMutation({
+    mutationFn: (data) => base44.entities.CustomerInteraction.create({
+      ...data,
+      business_id: business?.id,
+      count: parseInt(data.count) || 1,
+      value: data.value ? parseFloat(data.value) : null,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['interactions'] });
+      setIsDialogOpen(false);
+      setFormData({
+        interaction_type: "",
+        channel: "",
+        interaction_date: new Date().toISOString().split('T')[0],
+        count: "1",
+        value: "",
+        customer_segment: "",
+        notes: ""
+      });
+      toast.success("Interaction recorded successfully!");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.CustomerInteraction.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['interactions'] });
+      toast.success("Interaction deleted");
+    },
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    createMutation.mutate(formData);
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      
+      const result = await base44.integrations.Core.ExtractDataFromUploadedFile({
+        file_url,
+        json_schema: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              interaction_type: { type: "string" },
+              channel: { type: "string" },
+              interaction_date: { type: "string" },
+              count: { type: "number" },
+              value: { type: "number" },
+              customer_segment: { type: "string" }
+            }
+          }
+        }
+      });
+
+      if (result.status === "success" && result.output) {
+        const dataToInsert = result.output.map(item => ({
+          ...item,
+          business_id: business?.id
+        }));
+        await base44.entities.CustomerInteraction.bulkCreate(dataToInsert);
+        queryClient.invalidateQueries({ queryKey: ['interactions'] });
+        toast.success(`Imported ${result.output.length} interactions!`);
+      } else {
+        toast.error("Failed to extract data from file");
+      }
+    } catch (error) {
+      toast.error("Failed to upload file");
+    }
+  };
+
+  const filteredInteractions = interactions.filter(int => {
+    const matchesType = typeFilter === 'all' || int.interaction_type === typeFilter;
+    const matchesChannel = channelFilter === 'all' || int.channel === channelFilter;
+    return matchesType && matchesChannel;
+  });
+
+  // Calculate stats
+  const totalInteractions = interactions.reduce((sum, i) => sum + (i.count || 1), 0);
+  const totalValue = interactions.reduce((sum, i) => sum + (i.value || 0), 0);
+  const uniqueChannels = [...new Set(interactions.map(i => i.channel))].length;
+
+  const getInteractionIcon = (type) => {
+    const found = interactionTypes.find(t => t.value === type);
+    return found ? found.icon : MessageSquare;
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3">
+            <Users className="h-8 w-8 text-emerald-600" />
+            Customer Data
+          </h1>
+          <p className="text-slate-500 mt-1">
+            Track and analyze customer interactions across all channels
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Label className="cursor-pointer">
+            <div className="flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors">
+              <Upload className="h-4 w-4" />
+              Import CSV
+            </div>
+            <input type="file" accept=".csv" className="hidden" onChange={handleFileUpload} />
+          </Label>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Interaction
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Record Customer Interaction</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label>Interaction Type *</Label>
+                  <Select
+                    value={formData.interaction_type}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, interaction_type: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {interactionTypes.map((type) => (
+                        <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Channel *</Label>
+                  <Select
+                    value={formData.channel}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, channel: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select channel" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {channels.map((ch) => (
+                        <SelectItem key={ch.value} value={ch.value}>{ch.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="interaction_date">Date</Label>
+                    <Input
+                      id="interaction_date"
+                      type="date"
+                      value={formData.interaction_date}
+                      onChange={(e) => setFormData(prev => ({ ...prev, interaction_date: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="count">Count</Label>
+                    <Input
+                      id="count"
+                      type="number"
+                      min="1"
+                      value={formData.count}
+                      onChange={(e) => setFormData(prev => ({ ...prev, count: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="value">Value (USD)</Label>
+                    <Input
+                      id="value"
+                      type="number"
+                      step="0.01"
+                      value={formData.value}
+                      onChange={(e) => setFormData(prev => ({ ...prev, value: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Customer Segment</Label>
+                    <Select
+                      value={formData.customer_segment}
+                      onValueChange={(value) => setFormData(prev => ({ ...prev, customer_segment: value }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select segment" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {customerSegments.map((seg) => (
+                          <SelectItem key={seg.value} value={seg.value}>{seg.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-4">
+                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="bg-gradient-to-r from-emerald-600 to-teal-600"
+                    disabled={createMutation.isPending}
+                  >
+                    {createMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    Save Interaction
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-emerald-100 flex items-center justify-center">
+                <TrendingUp className="h-5 w-5 text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-slate-900">{totalInteractions.toLocaleString()}</p>
+                <p className="text-sm text-slate-500">Total Interactions</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-blue-100 flex items-center justify-center">
+                <ShoppingCart className="h-5 w-5 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-slate-900">${totalValue.toLocaleString()}</p>
+                <p className="text-sm text-slate-500">Total Value</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-violet-100 flex items-center justify-center">
+                <MessageSquare className="h-5 w-5 text-violet-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-slate-900">{uniqueChannels}</p>
+                <p className="text-sm text-slate-500">Active Channels</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-amber-100 flex items-center justify-center">
+                <Users className="h-5 w-5 text-amber-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-slate-900">{interactions.length}</p>
+                <p className="text-sm text-slate-500">Records</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-3">
+        <Select value={typeFilter} onValueChange={setTypeFilter}>
+          <SelectTrigger className="w-44">
+            <Filter className="h-4 w-4 mr-2" />
+            <SelectValue placeholder="Filter by type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            {interactionTypes.map((type) => (
+              <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={channelFilter} onValueChange={setChannelFilter}>
+          <SelectTrigger className="w-44">
+            <SelectValue placeholder="Filter by channel" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Channels</SelectItem>
+            {channels.map((ch) => (
+              <SelectItem key={ch.value} value={ch.value}>{ch.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Data Table */}
+      <Card className="border-0 shadow-sm">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="p-6 space-y-4">
+              {[...Array(5)].map((_, i) => (
+                <Skeleton key={i} className="h-12" />
+              ))}
+            </div>
+          ) : filteredInteractions.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50">
+                  <TableHead>Type</TableHead>
+                  <TableHead>Channel</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Count</TableHead>
+                  <TableHead>Value</TableHead>
+                  <TableHead>Segment</TableHead>
+                  <TableHead className="w-12"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredInteractions.map((interaction) => {
+                  const Icon = getInteractionIcon(interaction.interaction_type);
+                  const segmentInfo = customerSegments.find(s => s.value === interaction.customer_segment);
+                  
+                  return (
+                    <TableRow key={interaction.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Icon className="h-4 w-4 text-slate-500" />
+                          <span className="capitalize">{interaction.interaction_type?.replace(/_/g, ' ')}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="capitalize">{interaction.channel}</TableCell>
+                      <TableCell>
+                        {interaction.interaction_date && format(new Date(interaction.interaction_date), 'MMM d, yyyy')}
+                      </TableCell>
+                      <TableCell>{interaction.count || 1}</TableCell>
+                      <TableCell>
+                        {interaction.value ? `$${interaction.value.toLocaleString()}` : '-'}
+                      </TableCell>
+                      <TableCell>
+                        {segmentInfo && (
+                          <Badge className={`${segmentInfo.color} border-0`}>
+                            {segmentInfo.label}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-slate-400 hover:text-rose-600"
+                          onClick={() => deleteMutation.mutate(interaction.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="p-12 text-center">
+              <Users className="h-16 w-16 text-slate-300 mx-auto mb-4" />
+              <h3 className="text-xl font-semibold text-slate-900 mb-2">No interactions yet</h3>
+              <p className="text-slate-600 mb-6">
+                Start tracking customer interactions to gain insights
+              </p>
+              <Button onClick={() => setIsDialogOpen(true)} className="bg-gradient-to-r from-emerald-600 to-teal-600">
+                <Plus className="h-4 w-4 mr-2" />
+                Add First Interaction
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

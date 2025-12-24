@@ -1,0 +1,48 @@
+{
+  "name": "SystemFeedback",
+  "type": "object",
+  "properties": {
+    "business_id": {
+      "type": "string",
+      "description": "Reference to SMEBusiness"
+    },
+    "feedback_type": {
+      "type": "string",
+      "enum": [
+        "satisfaction_survey",
+        "feature_request",
+        "bug_report",
+        "general_feedback",
+        "recommendation_feedback"
+      ],
+      "description": "Type of feedback"
+    },
+    "satisfaction_rating": {
+      "type": "number",
+      "description": "Overall satisfaction 1-5"
+    },
+    "recommendation_quality": {
+      "type": "number",
+      "description": "Quality of recommendations 1-5"
+    },
+    "ease_of_use": {
+      "type": "number",
+      "description": "Ease of use rating 1-5"
+    },
+    "feature_usefulness": {
+      "type": "number",
+      "description": "Feature usefulness 1-5"
+    },
+    "comments": {
+      "type": "string",
+      "description": "Additional comments"
+    },
+    "would_recommend": {
+      "type": "boolean",
+      "description": "Would recommend to others"
+    }
+  },
+  "required": [
+    "feedback_type"
+  ]
+}

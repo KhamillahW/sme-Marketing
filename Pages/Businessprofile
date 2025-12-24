@@ -1,0 +1,467 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
+import { 
+  Building2, 
+  Save, 
+  Target, 
+  Users, 
+  Globe,
+  Loader2,
+  CheckCircle,
+  Upload
+} from "lucide-react";
+
+const industries = [
+  { value: "retail", label: "Retail & E-commerce" },
+  { value: "food_beverage", label: "Food & Beverage" },
+  { value: "healthcare", label: "Healthcare" },
+  { value: "technology", label: "Technology" },
+  { value: "education", label: "Education" },
+  { value: "professional_services", label: "Professional Services" },
+  { value: "manufacturing", label: "Manufacturing" },
+  { value: "beauty_wellness", label: "Beauty & Wellness" },
+  { value: "real_estate", label: "Real Estate" },
+  { value: "automotive", label: "Automotive" },
+  { value: "travel_hospitality", label: "Travel & Hospitality" },
+  { value: "other", label: "Other" },
+];
+
+const businessSizes = [
+  { value: "micro", label: "Micro (1-9 employees)", description: "Solo entrepreneurs and very small teams" },
+  { value: "small", label: "Small (10-49 employees)", description: "Growing businesses with established teams" },
+  { value: "medium", label: "Medium (50-249 employees)", description: "Established companies with multiple departments" },
+];
+
+const marketingGoals = [
+  { value: "increase_sales", label: "Increase Sales", icon: "💰" },
+  { value: "brand_awareness", label: "Brand Awareness", icon: "📢" },
+  { value: "customer_engagement", label: "Customer Engagement", icon: "💬" },
+  { value: "lead_generation", label: "Lead Generation", icon: "🎯" },
+  { value: "customer_retention", label: "Customer Retention", icon: "🤝" },
+  { value: "market_expansion", label: "Market Expansion", icon: "🌍" },
+];
+
+const marketingChannels = [
+  { value: "whatsapp", label: "WhatsApp", icon: "💬" },
+  { value: "instagram", label: "Instagram", icon: "📸" },
+  { value: "facebook", label: "Facebook", icon: "👤" },
+  { value: "email", label: "Email Marketing", icon: "📧" },
+  { value: "website", label: "Website/Blog", icon: "🌐" },
+  { value: "tiktok", label: "TikTok", icon: "🎵" },
+  { value: "linkedin", label: "LinkedIn", icon: "💼" },
+  { value: "google_ads", label: "Google Ads", icon: "🔍" },
+];
+
+export default function BusinessProfile() {
+  const queryClient = useQueryClient();
+  const [user, setUser] = useState(null);
+  const [formData, setFormData] = useState({
+    business_name: "",
+    industry: "",
+    business_size: "",
+    employee_count: "",
+    target_audience: "",
+    audience_age_range: "",
+    marketing_goals: [],
+    marketing_channels: [],
+    monthly_marketing_budget: "",
+    website_url: "",
+    logo_url: "",
+  });
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const currentUser = await base44.auth.me();
+        setUser(currentUser);
+      } catch (e) {
+        console.log("User not logged in");
+      }
+    };
+    loadUser();
+  }, []);
+
+  const { data: businesses = [], isLoading } = useQuery({
+    queryKey: ['sme-business'],
+    queryFn: () => base44.entities.SMEBusiness.list(),
+  });
+
+  const existingBusiness = businesses.find(b => b.owner_email === user?.email) || businesses[0];
+
+  useEffect(() => {
+    if (existingBusiness) {
+      setFormData({
+        business_name: existingBusiness.business_name || "",
+        industry: existingBusiness.industry || "",
+        business_size: existingBusiness.business_size || "",
+        employee_count: existingBusiness.employee_count || "",
+        target_audience: existingBusiness.target_audience || "",
+        audience_age_range: existingBusiness.audience_age_range || "",
+        marketing_goals: existingBusiness.marketing_goals || [],
+        marketing_channels: existingBusiness.marketing_channels || [],
+        monthly_marketing_budget: existingBusiness.monthly_marketing_budget || "",
+        website_url: existingBusiness.website_url || "",
+        logo_url: existingBusiness.logo_url || "",
+      });
+    }
+  }, [existingBusiness]);
+
+  const saveMutation = useMutation({
+    mutationFn: async (data) => {
+      const payload = {
+        ...data,
+        owner_email: user?.email,
+        employee_count: data.employee_count ? parseInt(data.employee_count) : null,
+        monthly_marketing_budget: data.monthly_marketing_budget ? parseFloat(data.monthly_marketing_budget) : null,
+      };
+
+      if (existingBusiness) {
+        return base44.entities.SMEBusiness.update(existingBusiness.id, payload);
+      } else {
+        return base44.entities.SMEBusiness.create(payload);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sme-business'] });
+      toast.success("Business profile saved successfully!");
+    },
+    onError: (error) => {
+      toast.error("Failed to save profile");
+    },
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    saveMutation.mutate(formData);
+  };
+
+  const toggleArrayValue = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: prev[field].includes(value)
+        ? prev[field].filter(v => v !== value)
+        : [...prev[field], value]
+    }));
+  };
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setFormData(prev => ({ ...prev, logo_url: file_url }));
+      toast.success("Logo uploaded successfully!");
+    } catch (error) {
+      toast.error("Failed to upload logo");
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Business Profile</h1>
+        <p className="text-slate-500 mt-1">
+          Set up your business information to receive personalized marketing recommendations
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <Tabs defaultValue="basic" className="space-y-6">
+          <TabsList className="bg-slate-100 p-1">
+            <TabsTrigger value="basic" className="data-[state=active]:bg-white">
+              <Building2 className="h-4 w-4 mr-2" />
+              Basic Info
+            </TabsTrigger>
+            <TabsTrigger value="audience" className="data-[state=active]:bg-white">
+              <Users className="h-4 w-4 mr-2" />
+              Audience
+            </TabsTrigger>
+            <TabsTrigger value="marketing" className="data-[state=active]:bg-white">
+              <Target className="h-4 w-4 mr-2" />
+              Marketing
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Basic Info Tab */}
+          <TabsContent value="basic" className="space-y-6">
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg">Business Information</CardTitle>
+                <CardDescription>Tell us about your business</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Logo Upload */}
+                <div className="flex items-center gap-6">
+                  <div className="h-24 w-24 rounded-2xl bg-slate-100 flex items-center justify-center overflow-hidden border-2 border-dashed border-slate-200">
+                    {formData.logo_url ? (
+                      <img src={formData.logo_url} alt="Logo" className="h-full w-full object-cover" />
+                    ) : (
+                      <Building2 className="h-10 w-10 text-slate-400" />
+                    )}
+                  </div>
+                  <div>
+                    <Label className="cursor-pointer">
+                      <div className="flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors">
+                        <Upload className="h-4 w-4" />
+                        Upload Logo
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleLogoUpload}
+                      />
+                    </Label>
+                    <p className="text-xs text-slate-500 mt-2">PNG, JPG up to 5MB</p>
+                  </div>
+                </div>
+
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="business_name">Business Name *</Label>
+                    <Input
+                      id="business_name"
+                      value={formData.business_name}
+                      onChange={(e) => setFormData(prev => ({ ...prev, business_name: e.target.value }))}
+                      placeholder="Enter your business name"
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="industry">Industry *</Label>
+                    <Select
+                      value={formData.industry}
+                      onValueChange={(value) => setFormData(prev => ({ ...prev, industry: value }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select your industry" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {industries.map((ind) => (
+                          <SelectItem key={ind.value} value={ind.value}>
+                            {ind.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="website_url">Website URL</Label>
+                    <div className="relative">
+                      <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <Input
+                        id="website_url"
+                        value={formData.website_url}
+                        onChange={(e) => setFormData(prev => ({ ...prev, website_url: e.target.value }))}
+                        placeholder="https://example.com"
+                        className="pl-10"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="employee_count">Number of Employees</Label>
+                    <Input
+                      id="employee_count"
+                      type="number"
+                      value={formData.employee_count}
+                      onChange={(e) => setFormData(prev => ({ ...prev, employee_count: e.target.value }))}
+                      placeholder="e.g., 25"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <Label>Business Size *</Label>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {businessSizes.map((size) => (
+                      <div
+                        key={size.value}
+                        onClick={() => setFormData(prev => ({ ...prev, business_size: size.value }))}
+                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                          formData.business_size === size.value
+                            ? 'border-blue-500 bg-blue-50'
+                            : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-medium text-slate-900">{size.label}</span>
+                          {formData.business_size === size.value && (
+                            <CheckCircle className="h-5 w-5 text-blue-500" />
+                          )}
+                        </div>
+                        <p className="text-sm text-slate-500">{size.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Audience Tab */}
+          <TabsContent value="audience" className="space-y-6">
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg">Target Audience</CardTitle>
+                <CardDescription>Define who your ideal customers are</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="target_audience">Describe Your Target Audience</Label>
+                  <Textarea
+                    id="target_audience"
+                    value={formData.target_audience}
+                    onChange={(e) => setFormData(prev => ({ ...prev, target_audience: e.target.value }))}
+                    placeholder="e.g., Young professionals aged 25-35 interested in fitness and healthy lifestyle, living in urban areas..."
+                    className="min-h-[120px]"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <Label>Primary Age Range</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {['18-24', '25-34', '35-44', '45-54', '55+', 'all_ages'].map((age) => (
+                      <Badge
+                        key={age}
+                        variant={formData.audience_age_range === age ? "default" : "outline"}
+                        className={`cursor-pointer text-sm py-2 px-4 ${
+                          formData.audience_age_range === age
+                            ? 'bg-blue-600 hover:bg-blue-700'
+                            : 'hover:bg-slate-100'
+                        }`}
+                        onClick={() => setFormData(prev => ({ ...prev, audience_age_range: age }))}
+                      >
+                        {age === 'all_ages' ? 'All Ages' : age}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Marketing Tab */}
+          <TabsContent value="marketing" className="space-y-6">
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg">Marketing Goals</CardTitle>
+                <CardDescription>Select your primary marketing objectives</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {marketingGoals.map((goal) => (
+                    <div
+                      key={goal.value}
+                      onClick={() => toggleArrayValue('marketing_goals', goal.value)}
+                      className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                        formData.marketing_goals.includes(goal.value)
+                          ? 'border-blue-500 bg-blue-50'
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">{goal.icon}</span>
+                        <span className="font-medium text-slate-900">{goal.label}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg">Marketing Channels</CardTitle>
+                <CardDescription>Which channels do you use for marketing?</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {marketingChannels.map((channel) => (
+                    <div
+                      key={channel.value}
+                      onClick={() => toggleArrayValue('marketing_channels', channel.value)}
+                      className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                        formData.marketing_channels.includes(channel.value)
+                          ? 'border-violet-500 bg-violet-50'
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="text-xl">{channel.icon}</span>
+                        <span className="font-medium text-slate-900 text-sm">{channel.label}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg">Marketing Budget</CardTitle>
+                <CardDescription>Set your monthly marketing budget</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="max-w-xs">
+                  <Label htmlFor="budget">Monthly Budget (USD)</Label>
+                  <div className="relative mt-2">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>
+                    <Input
+                      id="budget"
+                      type="number"
+                      value={formData.monthly_marketing_budget}
+                      onChange={(e) => setFormData(prev => ({ ...prev, monthly_marketing_budget: e.target.value }))}
+                      placeholder="0.00"
+                      className="pl-8"
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        {/* Save Button */}
+        <div className="flex justify-end mt-8">
+          <Button
+            type="submit"
+            size="lg"
+            className="bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700"
+            disabled={saveMutation.isPending}
+          >
+            {saveMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4 mr-2" />
+            )}
+            Save Profile
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

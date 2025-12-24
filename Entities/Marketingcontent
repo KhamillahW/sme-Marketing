@@ -1,0 +1,139 @@
+{
+  "name": "MarketingContent",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Content title"
+    },
+    "content_type": {
+      "type": "string",
+      "enum": [
+        "blog_idea",
+        "social_post",
+        "email_template",
+        "ad_copy",
+        "video_script",
+        "infographic_idea",
+        "story_template"
+      ],
+      "description": "Type of marketing content"
+    },
+    "content_body": {
+      "type": "string",
+      "description": "The actual content or template"
+    },
+    "industry": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "retail",
+          "food_beverage",
+          "healthcare",
+          "technology",
+          "education",
+          "professional_services",
+          "manufacturing",
+          "beauty_wellness",
+          "real_estate",
+          "automotive",
+          "travel_hospitality",
+          "all"
+        ]
+      },
+      "description": "Target industries"
+    },
+    "marketing_goal": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "increase_sales",
+          "brand_awareness",
+          "customer_engagement",
+          "lead_generation",
+          "customer_retention",
+          "market_expansion"
+        ]
+      },
+      "description": "Relevant marketing goals"
+    },
+    "platform": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "whatsapp",
+          "instagram",
+          "facebook",
+          "email",
+          "website",
+          "tiktok",
+          "linkedin",
+          "google_ads",
+          "all"
+        ]
+      },
+      "description": "Target platforms"
+    },
+    "customer_stage": {
+      "type": "string",
+      "enum": [
+        "awareness",
+        "consideration",
+        "conversion",
+        "retention"
+      ],
+      "description": "Customer journey stage"
+    },
+    "difficulty_level": {
+      "type": "string",
+      "enum": [
+        "beginner",
+        "intermediate",
+        "advanced"
+      ],
+      "default": "beginner"
+    },
+    "estimated_time": {
+      "type": "string",
+      "description": "Estimated time to implement"
+    },
+    "thumbnail_url": {
+      "type": "string",
+      "description": "Preview image URL"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Content tags for search"
+    },
+    "usage_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of times this content was used"
+    },
+    "avg_rating": {
+      "type": "number",
+      "default": 0,
+      "description": "Average rating from SMEs"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "draft",
+        "archived"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "title",
+    "content_type",
+    "content_body"
+  ]
+}

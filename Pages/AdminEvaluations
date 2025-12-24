@@ -1,0 +1,382 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { format } from "date-fns";
+import { 
+  ClipboardList, 
+  Download,
+  Star,
+  TrendingUp,
+  ThumbsUp,
+  BarChart3,
+  FileText,
+  Users
+} from "lucide-react";
+import { 
+  BarChart, Bar, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis
+} from "recharts";
+
+const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'];
+
+export default function AdminEvaluations() {
+  const [dateRange, setDateRange] = useState("all");
+
+  const { data: feedbacks = [], isLoading } = useQuery({
+    queryKey: ['all-feedbacks'],
+    queryFn: () => base44.entities.SystemFeedback.list('-created_date'),
+  });
+
+  const { data: recommendations = [] } = useQuery({
+    queryKey: ['all-recommendations'],
+    queryFn: () => base44.entities.Recommendation.list(),
+  });
+
+  const { data: businesses = [] } = useQuery({
+    queryKey: ['all-businesses'],
+    queryFn: () => base44.entities.SMEBusiness.list(),
+  });
+
+  const { data: campaigns = [] } = useQuery({
+    queryKey: ['all-campaigns'],
+    queryFn: () => base44.entities.Campaign.list(),
+  });
+
+  // Calculate metrics
+  const avgSatisfaction = feedbacks.length > 0
+    ? (feedbacks.reduce((sum, f) => sum + (f.satisfaction_rating || 0), 0) / feedbacks.filter(f => f.satisfaction_rating).length)
+    : 0;
+
+  const avgRecommendationQuality = feedbacks.length > 0
+    ? (feedbacks.reduce((sum, f) => sum + (f.recommendation_quality || 0), 0) / feedbacks.filter(f => f.recommendation_quality).length)
+    : 0;
+
+  const avgEaseOfUse = feedbacks.length > 0
+    ? (feedbacks.reduce((sum, f) => sum + (f.ease_of_use || 0), 0) / feedbacks.filter(f => f.ease_of_use).length)
+    : 0;
+
+  const avgFeatureUsefulness = feedbacks.length > 0
+    ? (feedbacks.reduce((sum, f) => sum + (f.feature_usefulness || 0), 0) / feedbacks.filter(f => f.feature_usefulness).length)
+    : 0;
+
+  const wouldRecommendRate = feedbacks.length > 0
+    ? ((feedbacks.filter(f => f.would_recommend).length / feedbacks.length) * 100)
+    : 0;
+
+  const recUsed = recommendations.filter(r => r.status === 'used').length;
+  const recUsageRate = recommendations.length > 0 ? (recUsed / recommendations.length) * 100 : 0;
+
+  // Radar chart data
+  const radarData = [
+    { metric: 'Satisfaction', value: avgSatisfaction, fullMark: 5 },
+    { metric: 'Rec Quality', value: avgRecommendationQuality, fullMark: 5 },
+    { metric: 'Ease of Use', value: avgEaseOfUse, fullMark: 5 },
+    { metric: 'Usefulness', value: avgFeatureUsefulness, fullMark: 5 },
+  ];
+
+  // Rating distribution
+  const ratingDistribution = [1, 2, 3, 4, 5].map(rating => ({
+    rating: `${rating}`,
+    count: feedbacks.filter(f => f.satisfaction_rating === rating).length
+  }));
+
+  // Engagement improvement calculation
+  const engagementImprovement = campaigns.length > 0
+    ? ((campaigns.filter(c => c.status === 'completed' && c.conversions > 0).length / campaigns.length) * 100)
+    : 0;
+
+  // Export report
+  const exportReport = () => {
+    const report = {
+      generatedAt: new Date().toISOString(),
+      summary: {
+        totalSMEs: businesses.length,
+        totalCampaigns: campaigns.length,
+        totalFeedbacks: feedbacks.length,
+        avgSatisfaction,
+        avgRecommendationQuality,
+        avgEaseOfUse,
+        avgFeatureUsefulness,
+        wouldRecommendRate,
+        recommendationUsageRate: recUsageRate,
+        engagementImprovement
+      },
+      feedbacks: feedbacks.map(f => ({
+        date: f.created_date,
+        satisfaction: f.satisfaction_rating,
+        recQuality: f.recommendation_quality,
+        easeOfUse: f.ease_of_use,
+        usefulness: f.feature_usefulness,
+        wouldRecommend: f.would_recommend,
+        comments: f.comments
+      }))
+    };
+
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `evaluation_report_${format(new Date(), 'yyyy-MM-dd')}.json`;
+    a.click();
+  };
+
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-white px-4 py-3 rounded-xl shadow-xl border border-slate-100">
+          <p className="font-medium text-slate-900">{label}</p>
+          {payload.map((entry, index) => (
+            <p key={index} className="text-sm" style={{ color: entry.color }}>
+              {entry.name}: {entry.value}
+            </p>
+          ))}
+        </div>
+      );
+    }
+    return null;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-32" />)}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3">
+            <ClipboardList className="h-8 w-8 text-violet-600" />
+            System Evaluations
+          </h1>
+          <p className="text-slate-500 mt-1">
+            Research and testing results for system effectiveness
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Select value={dateRange} onValueChange={setDateRange}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Time</SelectItem>
+              <SelectItem value="30">Last 30 Days</SelectItem>
+              <SelectItem value="90">Last 90 Days</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="outline" onClick={exportReport}>
+            <Download className="h-4 w-4 mr-2" />
+            Export Report
+          </Button>
+        </div>
+      </div>
+
+      {/* Key Performance Indicators */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4 text-center">
+            <div className="flex items-center justify-center gap-1 mb-2">
+              {[...Array(5)].map((_, i) => (
+                <Star
+                  key={i}
+                  className={`h-4 w-4 ${i < Math.round(avgSatisfaction) ? 'text-amber-400 fill-current' : 'text-slate-200'}`}
+                />
+              ))}
+            </div>
+            <p className="text-2xl font-bold text-slate-900">{avgSatisfaction.toFixed(1)}</p>
+            <p className="text-sm text-slate-500">Avg Satisfaction</p>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-blue-600">{avgRecommendationQuality.toFixed(1)}/5</p>
+            <p className="text-sm text-slate-500">Rec Quality</p>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-emerald-600">{recUsageRate.toFixed(1)}%</p>
+            <p className="text-sm text-slate-500">Content Usage</p>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-violet-600">{wouldRecommendRate.toFixed(0)}%</p>
+            <p className="text-sm text-slate-500">Would Recommend</p>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-amber-600">{engagementImprovement.toFixed(1)}%</p>
+            <p className="text-sm text-slate-500">Engagement ↑</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Charts */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        {/* Radar Chart */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">System Performance Radar</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={radarData}>
+                  <PolarGrid stroke="#e2e8f0" />
+                  <PolarAngleAxis dataKey="metric" tick={{ fill: '#64748b', fontSize: 12 }} />
+                  <PolarRadiusAxis domain={[0, 5]} tick={{ fill: '#64748b', fontSize: 10 }} />
+                  <Radar
+                    name="Score"
+                    dataKey="value"
+                    stroke="#8b5cf6"
+                    fill="#8b5cf6"
+                    fillOpacity={0.3}
+                    strokeWidth={2}
+                  />
+                  <Tooltip />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Rating Distribution */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">Satisfaction Rating Distribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={ratingDistribution} margin={{ top: 20, right: 20, left: 0, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="rating" axisLine={false} tickLine={false} />
+                  <YAxis axisLine={false} tickLine={false} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar dataKey="count" radius={[8, 8, 0, 0]}>
+                    {ratingDistribution.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Evaluation Metrics Summary */}
+      <Card className="border-0 shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-lg">Research Evaluation Metrics</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="p-6 rounded-xl bg-blue-50">
+              <div className="flex items-center gap-2 mb-3">
+                <TrendingUp className="h-5 w-5 text-blue-600" />
+                <span className="font-medium text-blue-900">Engagement Improvement</span>
+              </div>
+              <p className="text-3xl font-bold text-blue-700">{engagementImprovement.toFixed(1)}%</p>
+              <p className="text-sm text-blue-600 mt-1">Campaigns with conversions</p>
+            </div>
+            <div className="p-6 rounded-xl bg-emerald-50">
+              <div className="flex items-center gap-2 mb-3">
+                <FileText className="h-5 w-5 text-emerald-600" />
+                <span className="font-medium text-emerald-900">Content Usage Rate</span>
+              </div>
+              <p className="text-3xl font-bold text-emerald-700">{recUsageRate.toFixed(1)}%</p>
+              <p className="text-sm text-emerald-600 mt-1">{recUsed} of {recommendations.length} used</p>
+            </div>
+            <div className="p-6 rounded-xl bg-violet-50">
+              <div className="flex items-center gap-2 mb-3">
+                <ThumbsUp className="h-5 w-5 text-violet-600" />
+                <span className="font-medium text-violet-900">SME Satisfaction</span>
+              </div>
+              <p className="text-3xl font-bold text-violet-700">{avgSatisfaction.toFixed(1)}/5</p>
+              <p className="text-sm text-violet-600 mt-1">{feedbacks.length} responses</p>
+            </div>
+            <div className="p-6 rounded-xl bg-amber-50">
+              <div className="flex items-center gap-2 mb-3">
+                <Users className="h-5 w-5 text-amber-600" />
+                <span className="font-medium text-amber-900">Active SMEs</span>
+              </div>
+              <p className="text-3xl font-bold text-amber-700">{businesses.filter(b => b.status === 'active').length}</p>
+              <p className="text-sm text-amber-600 mt-1">of {businesses.length} total</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recent Feedback Table */}
+      <Card className="border-0 shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-lg">Recent Feedback Responses</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {feedbacks.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50">
+                  <TableHead>Date</TableHead>
+                  <TableHead>Satisfaction</TableHead>
+                  <TableHead>Rec Quality</TableHead>
+                  <TableHead>Ease of Use</TableHead>
+                  <TableHead>Usefulness</TableHead>
+                  <TableHead>Would Recommend</TableHead>
+                  <TableHead>Comments</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {feedbacks.slice(0, 10).map((feedback) => (
+                  <TableRow key={feedback.id}>
+                    <TableCell>{format(new Date(feedback.created_date), 'MMM d, yyyy')}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`h-3 w-3 ${i < (feedback.satisfaction_rating || 0) ? 'text-amber-400 fill-current' : 'text-slate-200'}`}
+                          />
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell>{feedback.recommendation_quality || '-'}/5</TableCell>
+                    <TableCell>{feedback.ease_of_use || '-'}/5</TableCell>
+                    <TableCell>{feedback.feature_usefulness || '-'}/5</TableCell>
+                    <TableCell>
+                      <Badge className={`border-0 ${
+                        feedback.would_recommend ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                      }`}>
+                        {feedback.would_recommend ? 'Yes' : 'No'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="max-w-xs truncate">{feedback.comments || '-'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-center text-slate-500 py-8">No feedback responses yet</p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

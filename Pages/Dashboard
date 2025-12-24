@@ -1,0 +1,386 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { 
+  Lightbulb, 
+  Target, 
+  Users, 
+  TrendingUp, 
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Sparkles,
+  BarChart3,
+  Building2
+} from "lucide-react";
+import StatCard from "../components/dashboard/StatCard";
+import RecommendationCard from "../components/dashboard/RecommendationCard";
+import CampaignCard from "../components/dashboard/CampaignCard";
+import ChannelPerformanceChart from "../components/charts/ChannelPerformanceChart";
+
+export default function Dashboard() {
+  const [user, setUser] = useState(null);
+  const [business, setBusiness] = useState(null);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const currentUser = await base44.auth.me();
+        setUser(currentUser);
+      } catch (e) {
+        console.log("User not logged in");
+      }
+    };
+    loadUser();
+  }, []);
+
+  const { data: businesses = [], isLoading: businessLoading } = useQuery({
+    queryKey: ['sme-business'],
+    queryFn: () => base44.entities.SMEBusiness.list(),
+  });
+
+  const { data: campaigns = [], isLoading: campaignsLoading } = useQuery({
+    queryKey: ['campaigns'],
+    queryFn: () => base44.entities.Campaign.list('-created_date', 5),
+  });
+
+  const { data: recommendations = [], isLoading: recsLoading } = useQuery({
+    queryKey: ['recommendations'],
+    queryFn: () => base44.entities.Recommendation.filter({ status: 'pending' }, '-relevance_score', 3),
+  });
+
+  const { data: contents = [] } = useQuery({
+    queryKey: ['marketing-contents'],
+    queryFn: () => base44.entities.MarketingContent.list(),
+  });
+
+  const { data: tasks = [] } = useQuery({
+    queryKey: ['tasks'],
+    queryFn: () => base44.entities.MarketingTask.filter({ status: 'pending' }, 'due_date', 5),
+  });
+
+  const { data: interactions = [] } = useQuery({
+    queryKey: ['interactions'],
+    queryFn: () => base44.entities.CustomerInteraction.list('-interaction_date', 100),
+  });
+
+  useEffect(() => {
+    if (businesses.length > 0 && user) {
+      const userBusiness = businesses.find(b => b.owner_email === user.email) || businesses[0];
+      setBusiness(userBusiness);
+    }
+  }, [businesses, user]);
+
+  // Calculate stats
+  const activeCampaigns = campaigns.filter(c => c.status === 'active').length;
+  const totalImpressions = campaigns.reduce((sum, c) => sum + (c.impressions || 0), 0);
+  const totalConversions = campaigns.reduce((sum, c) => sum + (c.conversions || 0), 0);
+  const pendingTasks = tasks.filter(t => t.status === 'pending').length;
+
+  // Channel performance data
+  const channelData = ['Instagram', 'Facebook', 'Email', 'WhatsApp', 'LinkedIn'].map(channel => {
+    const channelInteractions = interactions.filter(i => 
+      i.channel?.toLowerCase() === channel.toLowerCase()
+    );
+    return {
+      channel,
+      engagement: channelInteractions.reduce((sum, i) => sum + (i.count || 1), 0)
+    };
+  });
+
+  const getContentById = (id) => contents.find(c => c.id === id);
+
+  if (businessLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-32" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (!business) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <Card className="max-w-lg w-full p-8 text-center border-0 shadow-lg">
+          <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-blue-600 to-violet-600 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-blue-600/20">
+            <Building2 className="h-8 w-8 text-white" />
+          </div>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">Welcome to SME Marketing!</h2>
+          <p className="text-slate-600 mb-6">
+            Let's set up your business profile to get personalized marketing recommendations.
+          </p>
+          <Button asChild className="bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700">
+            <Link to={createPageUrl("BusinessProfile")}>
+              <Building2 className="h-4 w-4 mr-2" />
+              Create Business Profile
+            </Link>
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">
+            Welcome back, {user?.full_name?.split(' ')[0] || 'there'}! 👋
+          </h1>
+          <p className="text-slate-500 mt-1">
+            Here's what's happening with <span className="font-medium text-slate-700">{business.business_name}</span> today
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Button variant="outline" asChild>
+            <Link to={createPageUrl("Analytics")}>
+              <BarChart3 className="h-4 w-4 mr-2" />
+              View Analytics
+            </Link>
+          </Button>
+          <Button className="bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700" asChild>
+            <Link to={createPageUrl("Recommendations")}>
+              <Sparkles className="h-4 w-4 mr-2" />
+              Get Recommendations
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="Active Campaigns"
+          value={activeCampaigns}
+          subtitle={`${campaigns.length} total campaigns`}
+          icon={Target}
+          color="blue"
+          trend="up"
+          trendValue="+12%"
+        />
+        <StatCard
+          title="Total Impressions"
+          value={totalImpressions.toLocaleString()}
+          subtitle="Across all channels"
+          icon={Users}
+          color="violet"
+          trend="up"
+          trendValue="+8.5%"
+        />
+        <StatCard
+          title="Conversions"
+          value={totalConversions}
+          subtitle="This month"
+          icon={TrendingUp}
+          color="emerald"
+          trend="up"
+          trendValue="+23%"
+        />
+        <StatCard
+          title="Pending Tasks"
+          value={pendingTasks}
+          subtitle="Due this week"
+          icon={Clock}
+          color="amber"
+        />
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Recommendations Section */}
+        <div className="lg:col-span-2 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <Lightbulb className="h-5 w-5 text-amber-500" />
+              Recommended for You
+            </h2>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to={createPageUrl("Recommendations")}>
+                View All
+                <ArrowRight className="h-4 w-4 ml-1" />
+              </Link>
+            </Button>
+          </div>
+
+          {recsLoading ? (
+            <div className="space-y-4">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-40" />
+              ))}
+            </div>
+          ) : recommendations.length > 0 ? (
+            <div className="space-y-4">
+              {recommendations.map((rec) => (
+                <RecommendationCard
+                  key={rec.id}
+                  recommendation={rec}
+                  content={getContentById(rec.content_id)}
+                  onView={() => {}}
+                  onSave={() => {}}
+                  onUse={() => {}}
+                />
+              ))}
+            </div>
+          ) : (
+            <Card className="p-8 text-center border-0 bg-gradient-to-br from-amber-50 to-orange-50">
+              <Sparkles className="h-12 w-12 text-amber-500 mx-auto mb-4" />
+              <h3 className="font-semibold text-slate-900 mb-2">No recommendations yet</h3>
+              <p className="text-slate-600 text-sm mb-4">
+                Complete your business profile to get personalized content recommendations
+              </p>
+              <Button variant="outline" asChild>
+                <Link to={createPageUrl("BusinessProfile")}>
+                  Update Profile
+                </Link>
+              </Button>
+            </Card>
+          )}
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-6">
+          {/* Upcoming Tasks */}
+          <Card className="border-0 shadow-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                Upcoming Tasks
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {tasks.length > 0 ? (
+                tasks.slice(0, 4).map((task) => (
+                  <div key={task.id} className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                    <div className={`h-2 w-2 rounded-full mt-2 ${
+                      task.priority === 'urgent' ? 'bg-rose-500' :
+                      task.priority === 'high' ? 'bg-amber-500' :
+                      'bg-slate-300'
+                    }`} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-slate-900 truncate">{task.title}</p>
+                      {task.due_date && (
+                        <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                          <Calendar className="h-3 w-3" />
+                          {new Date(task.due_date).toLocaleDateString()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-4">No pending tasks</p>
+              )}
+              <Button variant="ghost" size="sm" className="w-full" asChild>
+                <Link to={createPageUrl("Tasks")}>
+                  View All Tasks
+                  <ArrowRight className="h-4 w-4 ml-1" />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Quick Actions */}
+          <Card className="border-0 shadow-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-2">
+              <Button variant="outline" size="sm" className="h-auto py-3 flex-col gap-1" asChild>
+                <Link to={createPageUrl("Campaigns") + "?action=new"}>
+                  <Target className="h-4 w-4" />
+                  <span className="text-xs">New Campaign</span>
+                </Link>
+              </Button>
+              <Button variant="outline" size="sm" className="h-auto py-3 flex-col gap-1" asChild>
+                <Link to={createPageUrl("CustomerData")}>
+                  <Users className="h-4 w-4" />
+                  <span className="text-xs">Add Data</span>
+                </Link>
+              </Button>
+              <Button variant="outline" size="sm" className="h-auto py-3 flex-col gap-1" asChild>
+                <Link to={createPageUrl("ContentLibrary")}>
+                  <Sparkles className="h-4 w-4" />
+                  <span className="text-xs">Browse Content</span>
+                </Link>
+              </Button>
+              <Button variant="outline" size="sm" className="h-auto py-3 flex-col gap-1" asChild>
+                <Link to={createPageUrl("Tasks") + "?action=new"}>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span className="text-xs">Add Task</span>
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Charts & Campaigns */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        <ChannelPerformanceChart data={channelData} />
+
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg font-semibold">Recent Campaigns</CardTitle>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to={createPageUrl("Campaigns")}>
+                  View All
+                  <ArrowRight className="h-4 w-4 ml-1" />
+                </Link>
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {campaignsLoading ? (
+              [...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-24" />
+              ))
+            ) : campaigns.length > 0 ? (
+              campaigns.slice(0, 3).map((campaign) => (
+                <div key={campaign.id} className="p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="font-medium text-slate-900">{campaign.campaign_name}</h4>
+                    <Badge className={`border-0 ${
+                      campaign.status === 'active' ? 'bg-emerald-100 text-emerald-700' :
+                      campaign.status === 'completed' ? 'bg-blue-100 text-blue-700' :
+                      'bg-slate-100 text-slate-700'
+                    }`}>
+                      {campaign.status}
+                    </Badge>
+                  </div>
+                  <div className="flex gap-4 text-sm text-slate-500">
+                    <span>{campaign.impressions?.toLocaleString() || 0} impressions</span>
+                    <span>{campaign.clicks?.toLocaleString() || 0} clicks</span>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-8">
+                <Target className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                <p className="text-slate-600 text-sm">No campaigns yet</p>
+                <Button variant="outline" size="sm" className="mt-3" asChild>
+                  <Link to={createPageUrl("Campaigns")}>
+                    Create Your First Campaign
+                  </Link>
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

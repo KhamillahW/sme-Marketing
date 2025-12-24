@@ -1,0 +1,326 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { toast } from "sonner";
+import { 
+  MessageSquare, 
+  Star,
+  ThumbsUp,
+  Send,
+  Loader2,
+  CheckCircle,
+  Sparkles,
+  BarChart3,
+  Lightbulb
+} from "lucide-react";
+
+export default function Feedback() {
+  const queryClient = useQueryClient();
+  const [user, setUser] = useState(null);
+  const [business, setBusiness] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [formData, setFormData] = useState({
+    satisfaction_rating: "",
+    recommendation_quality: "",
+    ease_of_use: "",
+    feature_usefulness: "",
+    would_recommend: "",
+    comments: ""
+  });
+
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const currentUser = await base44.auth.me();
+        setUser(currentUser);
+      } catch (e) {
+        console.log("User not logged in");
+      }
+    };
+    loadUser();
+  }, []);
+
+  const { data: businesses = [] } = useQuery({
+    queryKey: ['sme-business'],
+    queryFn: () => base44.entities.SMEBusiness.list(),
+  });
+
+  const { data: feedbacks = [] } = useQuery({
+    queryKey: ['feedbacks'],
+    queryFn: () => base44.entities.SystemFeedback.list('-created_date'),
+  });
+
+  useEffect(() => {
+    if (businesses.length > 0 && user) {
+      const userBusiness = businesses.find(b => b.owner_email === user.email) || businesses[0];
+      setBusiness(userBusiness);
+    }
+  }, [businesses, user]);
+
+  const submitMutation = useMutation({
+    mutationFn: (data) => base44.entities.SystemFeedback.create({
+      ...data,
+      business_id: business?.id,
+      feedback_type: 'satisfaction_survey',
+      satisfaction_rating: parseInt(data.satisfaction_rating) || null,
+      recommendation_quality: parseInt(data.recommendation_quality) || null,
+      ease_of_use: parseInt(data.ease_of_use) || null,
+      feature_usefulness: parseInt(data.feature_usefulness) || null,
+      would_recommend: data.would_recommend === 'yes',
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['feedbacks'] });
+      setSubmitted(true);
+      toast.success("Thank you for your feedback!");
+    },
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    submitMutation.mutate(formData);
+  };
+
+  const RatingScale = ({ name, value, onChange, label, description }) => (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-base font-medium">{label}</Label>
+        {description && <p className="text-sm text-slate-500 mt-0.5">{description}</p>}
+      </div>
+      <div className="flex gap-2">
+        {[1, 2, 3, 4, 5].map((rating) => (
+          <button
+            key={rating}
+            type="button"
+            onClick={() => onChange(name, rating.toString())}
+            className={`h-12 w-12 rounded-xl border-2 transition-all duration-200 flex items-center justify-center font-semibold ${
+              value === rating.toString()
+                ? 'border-blue-500 bg-blue-50 text-blue-600'
+                : 'border-slate-200 hover:border-slate-300 text-slate-600'
+            }`}
+          >
+            {rating}
+          </button>
+        ))}
+      </div>
+      <div className="flex justify-between text-xs text-slate-400">
+        <span>Poor</span>
+        <span>Excellent</span>
+      </div>
+    </div>
+  );
+
+  if (submitted) {
+    return (
+      <div className="max-w-2xl mx-auto">
+        <Card className="border-0 shadow-sm p-12 text-center">
+          <div className="h-20 w-20 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-6">
+            <CheckCircle className="h-10 w-10 text-emerald-600" />
+          </div>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">Thank You!</h2>
+          <p className="text-slate-600 mb-6">
+            Your feedback helps us improve the platform and provide better recommendations for SMEs like you.
+          </p>
+          <Button 
+            variant="outline"
+            onClick={() => {
+              setSubmitted(false);
+              setFormData({
+                satisfaction_rating: "",
+                recommendation_quality: "",
+                ease_of_use: "",
+                feature_usefulness: "",
+                would_recommend: "",
+                comments: ""
+              });
+            }}
+          >
+            Submit Another Response
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3">
+          <MessageSquare className="h-8 w-8 text-violet-600" />
+          Share Your Feedback
+        </h1>
+        <p className="text-slate-500 mt-1">
+          Help us improve by sharing your experience with the platform
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Overall Satisfaction */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Star className="h-5 w-5 text-amber-500" />
+              <CardTitle className="text-lg">Overall Satisfaction</CardTitle>
+            </div>
+            <CardDescription>How satisfied are you with the platform overall?</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RatingScale
+              name="satisfaction_rating"
+              value={formData.satisfaction_rating}
+              onChange={(name, value) => setFormData(prev => ({ ...prev, [name]: value }))}
+              label="Rate your overall experience"
+            />
+          </CardContent>
+        </Card>
+
+        {/* Feature Ratings */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-blue-500" />
+              <CardTitle className="text-lg">Feature Ratings</CardTitle>
+            </div>
+            <CardDescription>Rate specific aspects of the platform</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-8">
+            <RatingScale
+              name="recommendation_quality"
+              value={formData.recommendation_quality}
+              onChange={(name, value) => setFormData(prev => ({ ...prev, [name]: value }))}
+              label="Quality of Content Recommendations"
+              description="How relevant and useful are the marketing content recommendations?"
+            />
+
+            <RatingScale
+              name="ease_of_use"
+              value={formData.ease_of_use}
+              onChange={(name, value) => setFormData(prev => ({ ...prev, [name]: value }))}
+              label="Ease of Use"
+              description="How easy is it to navigate and use the platform?"
+            />
+
+            <RatingScale
+              name="feature_usefulness"
+              value={formData.feature_usefulness}
+              onChange={(name, value) => setFormData(prev => ({ ...prev, [name]: value }))}
+              label="Feature Usefulness"
+              description="How useful are the features for your marketing needs?"
+            />
+          </CardContent>
+        </Card>
+
+        {/* Would Recommend */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <ThumbsUp className="h-5 w-5 text-emerald-500" />
+              <CardTitle className="text-lg">Recommendation</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <Label className="text-base font-medium">Would you recommend this platform to other SME owners?</Label>
+              <RadioGroup
+                value={formData.would_recommend}
+                onValueChange={(value) => setFormData(prev => ({ ...prev, would_recommend: value }))}
+                className="flex gap-4"
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="yes" id="yes" />
+                  <Label htmlFor="yes" className="cursor-pointer">Yes, definitely</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="maybe" id="maybe" />
+                  <Label htmlFor="maybe" className="cursor-pointer">Maybe</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="no" id="no" />
+                  <Label htmlFor="no" className="cursor-pointer">No</Label>
+                </div>
+              </RadioGroup>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Comments */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Lightbulb className="h-5 w-5 text-amber-500" />
+              <CardTitle className="text-lg">Additional Comments</CardTitle>
+            </div>
+            <CardDescription>Share any suggestions or thoughts</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              value={formData.comments}
+              onChange={(e) => setFormData(prev => ({ ...prev, comments: e.target.value }))}
+              placeholder="What could we improve? What features would you like to see?"
+              rows={5}
+            />
+          </CardContent>
+        </Card>
+
+        {/* Submit Button */}
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            size="lg"
+            className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700"
+            disabled={submitMutation.isPending}
+          >
+            {submitMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4 mr-2" />
+            )}
+            Submit Feedback
+          </Button>
+        </div>
+      </form>
+
+      {/* Previous Submissions */}
+      {feedbacks.length > 0 && (
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">Your Previous Feedback</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {feedbacks.slice(0, 3).map((feedback) => (
+                <div key={feedback.id} className="p-4 rounded-xl bg-slate-50">
+                  <div className="flex items-center gap-4 mb-2">
+                    <div className="flex items-center gap-1">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-4 w-4 ${
+                            i < (feedback.satisfaction_rating || 0)
+                              ? 'text-amber-400 fill-current'
+                              : 'text-slate-200'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-sm text-slate-500">
+                      {new Date(feedback.created_date).toLocaleDateString()}
+                    </span>
+                  </div>
+                  {feedback.comments && (
+                    <p className="text-sm text-slate-600">{feedback.comments}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

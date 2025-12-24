@@ -1,0 +1,119 @@
+{
+  "name": "SMEBusiness",
+  "type": "object",
+  "properties": {
+    "business_name": {
+      "type": "string",
+      "description": "Name of the SME business"
+    },
+    "industry": {
+      "type": "string",
+      "enum": [
+        "retail",
+        "food_beverage",
+        "healthcare",
+        "technology",
+        "education",
+        "professional_services",
+        "manufacturing",
+        "beauty_wellness",
+        "real_estate",
+        "automotive",
+        "travel_hospitality",
+        "other"
+      ],
+      "description": "Industry type"
+    },
+    "business_size": {
+      "type": "string",
+      "enum": [
+        "micro",
+        "small",
+        "medium"
+      ],
+      "description": "Business size classification"
+    },
+    "employee_count": {
+      "type": "number",
+      "description": "Number of employees"
+    },
+    "target_audience": {
+      "type": "string",
+      "description": "Description of target audience"
+    },
+    "audience_age_range": {
+      "type": "string",
+      "enum": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55+",
+        "all_ages"
+      ],
+      "description": "Primary age range of target audience"
+    },
+    "marketing_goals": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "increase_sales",
+          "brand_awareness",
+          "customer_engagement",
+          "lead_generation",
+          "customer_retention",
+          "market_expansion"
+        ]
+      },
+      "description": "Primary marketing goals"
+    },
+    "marketing_channels": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "whatsapp",
+          "instagram",
+          "facebook",
+          "email",
+          "website",
+          "tiktok",
+          "linkedin",
+          "google_ads"
+        ]
+      },
+      "description": "Marketing channels used"
+    },
+    "monthly_marketing_budget": {
+      "type": "number",
+      "description": "Monthly marketing budget in USD"
+    },
+    "website_url": {
+      "type": "string",
+      "description": "Business website URL"
+    },
+    "logo_url": {
+      "type": "string",
+      "description": "Business logo URL"
+    },
+    "owner_email": {
+      "type": "string",
+      "description": "Email of the business owner"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive",
+        "pending"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "business_name",
+    "industry",
+    "business_size"
+  ]
+}

@@ -1,0 +1,518 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
+import { 
+  FileText, 
+  Plus, 
+  Search,
+  Edit,
+  Trash2,
+  Eye,
+  Loader2,
+  Star
+} from "lucide-react";
+
+const contentTypes = [
+  { value: "blog_idea", label: "Blog Idea", icon: "📝" },
+  { value: "social_post", label: "Social Post", icon: "📱" },
+  { value: "email_template", label: "Email Template", icon: "📧" },
+  { value: "ad_copy", label: "Ad Copy", icon: "📢" },
+  { value: "video_script", label: "Video Script", icon: "🎬" },
+  { value: "infographic_idea", label: "Infographic", icon: "📊" },
+  { value: "story_template", label: "Story Template", icon: "📸" },
+];
+
+const industries = [
+  "retail", "food_beverage", "healthcare", "technology", "education",
+  "professional_services", "manufacturing", "beauty_wellness", "real_estate",
+  "automotive", "travel_hospitality", "all"
+];
+
+const platforms = [
+  "whatsapp", "instagram", "facebook", "email", "website", "tiktok", "linkedin", "google_ads", "all"
+];
+
+const goals = [
+  "increase_sales", "brand_awareness", "customer_engagement", "lead_generation", "customer_retention", "market_expansion"
+];
+
+const customerStages = ["awareness", "consideration", "conversion", "retention"];
+
+export default function AdminContent() {
+  const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingContent, setEditingContent] = useState(null);
+  const [formData, setFormData] = useState({
+    title: "",
+    content_type: "",
+    content_body: "",
+    industry: [],
+    marketing_goal: [],
+    platform: [],
+    customer_stage: "",
+    difficulty_level: "beginner",
+    estimated_time: "",
+    tags: "",
+    status: "active"
+  });
+
+  const { data: contents = [], isLoading } = useQuery({
+    queryKey: ['all-contents'],
+    queryFn: () => base44.entities.MarketingContent.list('-created_date'),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data) => base44.entities.MarketingContent.create({
+      ...data,
+      tags: data.tags ? data.tags.split(',').map(t => t.trim()) : [],
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-contents'] });
+      setIsDialogOpen(false);
+      resetForm();
+      toast.success("Content created successfully!");
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.MarketingContent.update(id, {
+      ...data,
+      tags: data.tags ? data.tags.split(',').map(t => t.trim()) : [],
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-contents'] });
+      setIsDialogOpen(false);
+      setEditingContent(null);
+      resetForm();
+      toast.success("Content updated!");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.MarketingContent.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-contents'] });
+      toast.success("Content deleted");
+    },
+  });
+
+  const resetForm = () => {
+    setFormData({
+      title: "",
+      content_type: "",
+      content_body: "",
+      industry: [],
+      marketing_goal: [],
+      platform: [],
+      customer_stage: "",
+      difficulty_level: "beginner",
+      estimated_time: "",
+      tags: "",
+      status: "active"
+    });
+  };
+
+  const handleEdit = (content) => {
+    setEditingContent(content);
+    setFormData({
+      title: content.title || "",
+      content_type: content.content_type || "",
+      content_body: content.content_body || "",
+      industry: content.industry || [],
+      marketing_goal: content.marketing_goal || [],
+      platform: content.platform || [],
+      customer_stage: content.customer_stage || "",
+      difficulty_level: content.difficulty_level || "beginner",
+      estimated_time: content.estimated_time || "",
+      tags: content.tags?.join(', ') || "",
+      status: content.status || "active"
+    });
+    setIsDialogOpen(true);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (editingContent) {
+      updateMutation.mutate({ id: editingContent.id, data: formData });
+    } else {
+      createMutation.mutate(formData);
+    }
+  };
+
+  const toggleArrayValue = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: prev[field].includes(value)
+        ? prev[field].filter(v => v !== value)
+        : [...prev[field], value]
+    }));
+  };
+
+  const filteredContents = contents.filter(content => {
+    const matchesSearch = content.title?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesType = typeFilter === 'all' || content.content_type === typeFilter;
+    return matchesSearch && matchesType;
+  });
+
+  const getTypeIcon = (type) => contentTypes.find(t => t.value === type)?.icon || "📄";
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3">
+            <FileText className="h-8 w-8 text-violet-600" />
+            Content Manager
+          </h1>
+          <p className="text-slate-500 mt-1">
+            Create and manage marketing content templates
+          </p>
+        </div>
+        <Dialog open={isDialogOpen} onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) {
+            setEditingContent(null);
+            resetForm();
+          }
+        }}>
+          <DialogTrigger asChild>
+            <Button className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Content
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{editingContent ? 'Edit Content' : 'Create New Content'}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-6 py-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="title">Title *</Label>
+                  <Input
+                    id="title"
+                    value={formData.title}
+                    onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                    placeholder="Enter content title"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Content Type *</Label>
+                  <Select
+                    value={formData.content_type}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, content_type: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {contentTypes.map((type) => (
+                        <SelectItem key={type.value} value={type.value}>
+                          <span className="flex items-center gap-2">
+                            <span>{type.icon}</span>
+                            {type.label}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Customer Stage</Label>
+                  <Select
+                    value={formData.customer_stage}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, customer_stage: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select stage" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customerStages.map((stage) => (
+                        <SelectItem key={stage} value={stage} className="capitalize">{stage}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Content Body *</Label>
+                  <Textarea
+                    value={formData.content_body}
+                    onChange={(e) => setFormData(prev => ({ ...prev, content_body: e.target.value }))}
+                    placeholder="Enter the content template..."
+                    rows={8}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Target Industries</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {industries.map((ind) => (
+                      <Badge
+                        key={ind}
+                        variant={formData.industry.includes(ind) ? "default" : "outline"}
+                        className={`cursor-pointer capitalize ${
+                          formData.industry.includes(ind) ? 'bg-blue-600' : ''
+                        }`}
+                        onClick={() => toggleArrayValue('industry', ind)}
+                      >
+                        {ind.replace(/_/g, ' ')}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Target Platforms</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {platforms.map((platform) => (
+                      <Badge
+                        key={platform}
+                        variant={formData.platform.includes(platform) ? "default" : "outline"}
+                        className={`cursor-pointer capitalize ${
+                          formData.platform.includes(platform) ? 'bg-violet-600' : ''
+                        }`}
+                        onClick={() => toggleArrayValue('platform', platform)}
+                      >
+                        {platform}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Marketing Goals</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {goals.map((goal) => (
+                      <Badge
+                        key={goal}
+                        variant={formData.marketing_goal.includes(goal) ? "default" : "outline"}
+                        className={`cursor-pointer capitalize ${
+                          formData.marketing_goal.includes(goal) ? 'bg-emerald-600' : ''
+                        }`}
+                        onClick={() => toggleArrayValue('marketing_goal', goal)}
+                      >
+                        {goal.replace(/_/g, ' ')}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Difficulty Level</Label>
+                  <Select
+                    value={formData.difficulty_level}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, difficulty_level: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="beginner">Beginner</SelectItem>
+                      <SelectItem value="intermediate">Intermediate</SelectItem>
+                      <SelectItem value="advanced">Advanced</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="estimated_time">Estimated Time</Label>
+                  <Input
+                    id="estimated_time"
+                    value={formData.estimated_time}
+                    onChange={(e) => setFormData(prev => ({ ...prev, estimated_time: e.target.value }))}
+                    placeholder="e.g., 15 min"
+                  />
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="tags">Tags (comma separated)</Label>
+                  <Input
+                    id="tags"
+                    value={formData.tags}
+                    onChange={(e) => setFormData(prev => ({ ...prev, tags: e.target.value }))}
+                    placeholder="sale, promotion, holiday"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Status</Label>
+                  <Select
+                    value={formData.status}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="draft">Draft</SelectItem>
+                      <SelectItem value="archived">Archived</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4">
+                <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="bg-gradient-to-r from-violet-600 to-purple-600"
+                  disabled={createMutation.isPending || updateMutation.isPending}
+                >
+                  {(createMutation.isPending || updateMutation.isPending) && (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  )}
+                  {editingContent ? 'Update Content' : 'Create Content'}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <p className="text-2xl font-bold text-slate-900">{contents.length}</p>
+            <p className="text-sm text-slate-500">Total Content</p>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <p className="text-2xl font-bold text-slate-900">{contents.filter(c => c.status === 'active').length}</p>
+            <p className="text-sm text-slate-500">Active</p>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <p className="text-2xl font-bold text-slate-900">{contents.reduce((sum, c) => sum + (c.usage_count || 0), 0)}</p>
+            <p className="text-sm text-slate-500">Total Usage</p>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <p className="text-2xl font-bold text-slate-900">
+              {(contents.reduce((sum, c) => sum + (c.avg_rating || 0), 0) / contents.filter(c => c.avg_rating).length || 0).toFixed(1)}
+            </p>
+            <p className="text-sm text-slate-500">Avg Rating</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Search content..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        <Select value={typeFilter} onValueChange={setTypeFilter}>
+          <SelectTrigger className="w-44">
+            <SelectValue placeholder="Content Type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            {contentTypes.map((type) => (
+              <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Content Grid */}
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[...Array(6)].map((_, i) => (
+            <Skeleton key={i} className="h-48" />
+          ))}
+        </div>
+      ) : filteredContents.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredContents.map((content) => (
+            <Card key={content.id} className="border-0 shadow-sm hover:shadow-lg transition-all duration-300">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl">{getTypeIcon(content.content_type)}</span>
+                    <Badge className={`border-0 ${
+                      content.status === 'active' ? 'bg-emerald-100 text-emerald-700' :
+                      content.status === 'draft' ? 'bg-amber-100 text-amber-700' :
+                      'bg-slate-100 text-slate-700'
+                    }`}>
+                      {content.status}
+                    </Badge>
+                  </div>
+                  {content.avg_rating > 0 && (
+                    <div className="flex items-center gap-1 text-amber-500">
+                      <Star className="h-4 w-4 fill-current" />
+                      <span className="text-sm">{content.avg_rating.toFixed(1)}</span>
+                    </div>
+                  )}
+                </div>
+
+                <h3 className="font-semibold text-slate-900 mb-2 line-clamp-1">{content.title}</h3>
+                <p className="text-sm text-slate-600 line-clamp-2 mb-4">{content.content_body?.substring(0, 100)}...</p>
+
+                <div className="flex flex-wrap gap-1 mb-4">
+                  {content.platform?.slice(0, 3).map(p => (
+                    <Badge key={p} variant="outline" className="text-xs capitalize">{p}</Badge>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t">
+                  <span className="text-sm text-slate-500">{content.usage_count || 0} uses</span>
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => handleEdit(content)}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-rose-600"
+                      onClick={() => deleteMutation.mutate(content.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card className="p-12 text-center border-0 bg-slate-50">
+          <FileText className="h-16 w-16 text-slate-300 mx-auto mb-4" />
+          <h3 className="text-xl font-semibold text-slate-900 mb-2">No content found</h3>
+          <p className="text-slate-600">Create your first content template</p>
+        </Card>
+      )}
+    </div>
+  );
+}

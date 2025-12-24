@@ -1,0 +1,69 @@
+{
+  "name": "MarketingTask",
+  "type": "object",
+  "properties": {
+    "business_id": {
+      "type": "string",
+      "description": "Reference to SMEBusiness"
+    },
+    "title": {
+      "type": "string",
+      "description": "Task title"
+    },
+    "description": {
+      "type": "string",
+      "description": "Task description"
+    },
+    "task_type": {
+      "type": "string",
+      "enum": [
+        "content_creation",
+        "campaign_launch",
+        "analytics_review",
+        "customer_outreach",
+        "social_posting",
+        "email_send",
+        "meeting",
+        "other"
+      ],
+      "description": "Type of task"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Due date"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "urgent"
+      ],
+      "default": "medium"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "in_progress",
+        "completed",
+        "cancelled"
+      ],
+      "default": "pending"
+    },
+    "related_campaign_id": {
+      "type": "string",
+      "description": "Related campaign if any"
+    },
+    "reminder_date": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "required": [
+    "business_id",
+    "title"
+  ]
+}

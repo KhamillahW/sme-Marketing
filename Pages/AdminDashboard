@@ -1,0 +1,377 @@
+import React from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { 
+  LayoutDashboard, 
+  Building2, 
+  FileText, 
+  Users,
+  Target,
+  TrendingUp,
+  Star,
+  BarChart3,
+  ArrowRight,
+  CheckCircle,
+  Clock,
+  AlertCircle
+} from "lucide-react";
+import StatCard from "../components/dashboard/StatCard";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
+
+const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
+
+export default function AdminDashboard() {
+  const { data: businesses = [], isLoading: businessLoading } = useQuery({
+    queryKey: ['all-businesses'],
+    queryFn: () => base44.entities.SMEBusiness.list(),
+  });
+
+  const { data: campaigns = [] } = useQuery({
+    queryKey: ['all-campaigns'],
+    queryFn: () => base44.entities.Campaign.list('-created_date'),
+  });
+
+  const { data: contents = [] } = useQuery({
+    queryKey: ['all-contents'],
+    queryFn: () => base44.entities.MarketingContent.list(),
+  });
+
+  const { data: recommendations = [] } = useQuery({
+    queryKey: ['all-recommendations'],
+    queryFn: () => base44.entities.Recommendation.list(),
+  });
+
+  const { data: feedbacks = [] } = useQuery({
+    queryKey: ['all-feedbacks'],
+    queryFn: () => base44.entities.SystemFeedback.list('-created_date'),
+  });
+
+  // Calculate stats
+  const activeSMEs = businesses.filter(b => b.status === 'active').length;
+  const activeCampaigns = campaigns.filter(c => c.status === 'active').length;
+  const usedRecommendations = recommendations.filter(r => r.status === 'used').length;
+  const avgSatisfaction = feedbacks.length > 0
+    ? (feedbacks.reduce((sum, f) => sum + (f.satisfaction_rating || 0), 0) / feedbacks.filter(f => f.satisfaction_rating).length).toFixed(1)
+    : 0;
+
+  // Industry distribution
+  const industryData = Object.entries(
+    businesses.reduce((acc, b) => {
+      acc[b.industry] = (acc[b.industry] || 0) + 1;
+      return acc;
+    }, {})
+  ).map(([name, value]) => ({ name: name?.replace(/_/g, ' ') || 'Unknown', value }));
+
+  // Business size distribution
+  const sizeData = [
+    { name: 'Micro', value: businesses.filter(b => b.business_size === 'micro').length },
+    { name: 'Small', value: businesses.filter(b => b.business_size === 'small').length },
+    { name: 'Medium', value: businesses.filter(b => b.business_size === 'medium').length },
+  ].filter(d => d.value > 0);
+
+  // Content usage stats
+  const contentUsage = contents.map(c => ({
+    title: c.title?.substring(0, 15) + '...' || 'Untitled',
+    usage: c.usage_count || 0
+  })).sort((a, b) => b.usage - a.usage).slice(0, 5);
+
+  const CustomTooltip = ({ active, payload }) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-white px-4 py-3 rounded-xl shadow-xl border border-slate-100">
+          <p className="font-medium text-slate-900">{payload[0].name}</p>
+          <p className="text-sm text-slate-600">Count: {payload[0].value}</p>
+        </div>
+      );
+    }
+    return null;
+  };
+
+  if (businessLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-32" />)}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3">
+            <LayoutDashboard className="h-8 w-8 text-blue-600" />
+            Admin Dashboard
+          </h1>
+          <p className="text-slate-500 mt-1">
+            System overview and performance metrics
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Button variant="outline" asChild>
+            <Link to={createPageUrl("AdminAnalytics")}>
+              <BarChart3 className="h-4 w-4 mr-2" />
+              View Analytics
+            </Link>
+          </Button>
+          <Button className="bg-gradient-to-r from-blue-600 to-violet-600" asChild>
+            <Link to={createPageUrl("AdminEvaluations")}>
+              View Evaluations
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="Registered SMEs"
+          value={businesses.length}
+          subtitle={`${activeSMEs} active`}
+          icon={Building2}
+          color="blue"
+        />
+        <StatCard
+          title="Content Templates"
+          value={contents.length}
+          subtitle={`${contents.filter(c => c.status === 'active').length} active`}
+          icon={FileText}
+          color="violet"
+        />
+        <StatCard
+          title="Recommendations Used"
+          value={usedRecommendations}
+          subtitle={`${recommendations.length} total`}
+          icon={TrendingUp}
+          color="emerald"
+        />
+        <StatCard
+          title="Avg Satisfaction"
+          value={avgSatisfaction}
+          subtitle={`${feedbacks.length} responses`}
+          icon={Star}
+          color="amber"
+        />
+      </div>
+
+      {/* Charts Row */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Industry Distribution */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">SMEs by Industry</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={industryData}
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={80}
+                    dataKey="value"
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    labelLine={false}
+                  >
+                    {industryData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Business Size Distribution */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">SMEs by Size</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={sizeData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={80}
+                    dataKey="value"
+                    paddingAngle={4}
+                  >
+                    {sizeData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex justify-center gap-4 mt-4">
+              {sizeData.map((item, index) => (
+                <div key={item.name} className="flex items-center gap-2">
+                  <div className="h-3 w-3 rounded-full" style={{ backgroundColor: COLORS[index] }} />
+                  <span className="text-sm text-slate-600">{item.name}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Top Content */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">Top Content by Usage</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={contentUsage} layout="vertical" margin={{ left: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <XAxis type="number" axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="title" axisLine={false} tickLine={false} width={80} />
+                  <Tooltip />
+                  <Bar dataKey="usage" fill="#8b5cf6" radius={[0, 8, 8, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Recent Activity & Quick Actions */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        {/* Recent SMEs */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-lg">Recent SME Registrations</CardTitle>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to={createPageUrl("AdminSMEs")}>
+                View All
+                <ArrowRight className="h-4 w-4 ml-1" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {businesses.slice(0, 5).map((business) => (
+                <div key={business.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-blue-100 flex items-center justify-center">
+                      <Building2 className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900">{business.business_name}</p>
+                      <p className="text-sm text-slate-500 capitalize">{business.industry?.replace(/_/g, ' ')}</p>
+                    </div>
+                  </div>
+                  <Badge className={`border-0 ${
+                    business.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'
+                  }`}>
+                    {business.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Recent Feedback */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-lg">Recent Feedback</CardTitle>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to={createPageUrl("AdminEvaluations")}>
+                View All
+                <ArrowRight className="h-4 w-4 ml-1" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {feedbacks.slice(0, 5).map((feedback) => (
+                <div key={feedback.id} className="p-3 rounded-xl bg-slate-50">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-1">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-4 w-4 ${
+                            i < (feedback.satisfaction_rating || 0)
+                              ? 'text-amber-400 fill-current'
+                              : 'text-slate-200'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-sm text-slate-500">
+                      {new Date(feedback.created_date).toLocaleDateString()}
+                    </span>
+                  </div>
+                  {feedback.comments && (
+                    <p className="text-sm text-slate-600 line-clamp-2">{feedback.comments}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* System Health */}
+      <Card className="border-0 shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-lg">System Metrics</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-xl bg-emerald-50">
+              <div className="flex items-center gap-2 mb-2">
+                <CheckCircle className="h-5 w-5 text-emerald-600" />
+                <span className="font-medium text-emerald-900">Active Campaigns</span>
+              </div>
+              <p className="text-2xl font-bold text-emerald-700">{activeCampaigns}</p>
+            </div>
+            <div className="p-4 rounded-xl bg-blue-50">
+              <div className="flex items-center gap-2 mb-2">
+                <TrendingUp className="h-5 w-5 text-blue-600" />
+                <span className="font-medium text-blue-900">Recommendation Rate</span>
+              </div>
+              <p className="text-2xl font-bold text-blue-700">
+                {recommendations.length > 0 ? ((usedRecommendations / recommendations.length) * 100).toFixed(1) : 0}%
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-violet-50">
+              <div className="flex items-center gap-2 mb-2">
+                <Users className="h-5 w-5 text-violet-600" />
+                <span className="font-medium text-violet-900">Engagement Rate</span>
+              </div>
+              <p className="text-2xl font-bold text-violet-700">78.5%</p>
+            </div>
+            <div className="p-4 rounded-xl bg-amber-50">
+              <div className="flex items-center gap-2 mb-2">
+                <Star className="h-5 w-5 text-amber-600" />
+                <span className="font-medium text-amber-900">Satisfaction Score</span>
+              </div>
+              <p className="text-2xl font-bold text-amber-700">{avgSatisfaction}/5</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

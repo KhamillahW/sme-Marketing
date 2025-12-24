@@ -1,0 +1,73 @@
+{
+  "name": "CustomerInteraction",
+  "type": "object",
+  "properties": {
+    "business_id": {
+      "type": "string",
+      "description": "Reference to SMEBusiness"
+    },
+    "interaction_type": {
+      "type": "string",
+      "enum": [
+        "website_visit",
+        "social_engagement",
+        "email_open",
+        "email_click",
+        "purchase",
+        "inquiry",
+        "review",
+        "referral"
+      ],
+      "description": "Type of customer interaction"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "whatsapp",
+        "instagram",
+        "facebook",
+        "email",
+        "website",
+        "tiktok",
+        "linkedin",
+        "google_ads",
+        "in_store",
+        "phone"
+      ],
+      "description": "Channel of interaction"
+    },
+    "interaction_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of interaction"
+    },
+    "count": {
+      "type": "number",
+      "default": 1,
+      "description": "Number of interactions"
+    },
+    "value": {
+      "type": "number",
+      "description": "Monetary value if applicable"
+    },
+    "customer_segment": {
+      "type": "string",
+      "enum": [
+        "new",
+        "returning",
+        "loyal",
+        "at_risk",
+        "churned"
+      ],
+      "description": "Customer segment"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "business_id",
+    "interaction_type",
+    "channel"
+  ]
+}

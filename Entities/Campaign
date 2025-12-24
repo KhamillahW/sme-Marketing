@@ -1,0 +1,123 @@
+{
+  "name": "Campaign",
+  "type": "object",
+  "properties": {
+    "business_id": {
+      "type": "string",
+      "description": "Reference to SMEBusiness"
+    },
+    "campaign_name": {
+      "type": "string",
+      "description": "Name of the campaign"
+    },
+    "campaign_type": {
+      "type": "string",
+      "enum": [
+        "social_media",
+        "email",
+        "paid_ads",
+        "content_marketing",
+        "influencer",
+        "event",
+        "other"
+      ],
+      "description": "Type of campaign"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "whatsapp",
+        "instagram",
+        "facebook",
+        "email",
+        "website",
+        "tiktok",
+        "linkedin",
+        "google_ads",
+        "multiple"
+      ],
+      "description": "Primary channel"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Campaign start date"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Campaign end date"
+    },
+    "budget": {
+      "type": "number",
+      "description": "Campaign budget"
+    },
+    "goal": {
+      "type": "string",
+      "enum": [
+        "increase_sales",
+        "brand_awareness",
+        "customer_engagement",
+        "lead_generation",
+        "customer_retention",
+        "market_expansion"
+      ],
+      "description": "Campaign goal"
+    },
+    "target_audience": {
+      "type": "string",
+      "description": "Target audience description"
+    },
+    "content_used": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Content IDs used in campaign"
+    },
+    "impressions": {
+      "type": "number",
+      "default": 0
+    },
+    "clicks": {
+      "type": "number",
+      "default": 0
+    },
+    "conversions": {
+      "type": "number",
+      "default": 0
+    },
+    "engagement_rate": {
+      "type": "number",
+      "default": 0
+    },
+    "cost_per_click": {
+      "type": "number",
+      "default": 0
+    },
+    "revenue_generated": {
+      "type": "number",
+      "default": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "active",
+        "paused",
+        "completed",
+        "cancelled"
+      ],
+      "default": "planned"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Campaign notes"
+    }
+  },
+  "required": [
+    "business_id",
+    "campaign_name",
+    "campaign_type"
+  ]
+}
